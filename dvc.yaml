@@ -1,0 +1,8 @@
+stages:
+  train:
+    cmd: python -m src.train
+    deps:
+      - src/data.py
+      - src/train.py
+    outs:
+      - models/model.pkl
