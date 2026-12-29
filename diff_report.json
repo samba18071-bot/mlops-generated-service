@@ -1,5 +1,6 @@
 {
-  "job_id": "b62fd148c72e",
+  "job_id": "8f7c5375740a",
+  "pipeline_mode": "mlops",
   "removed_magics": [],
   "rewritten_paths": {
     "/content/Tesla.csv": "data/Tesla.csv"
@@ -23,10 +24,98 @@
     "External data dependencies referenced (ensure availability in container): /content/Tesla.csv"
   ],
   "repair_attempts": 1,
+  "debug_attempts": 0,
+  "debug_history": [],
   "validation_passed": true,
   "judge_approved": true,
   "judge_score": 1.0,
   "judge_feedback": [],
+  "judge_checks": [
+    {
+      "id": 1,
+      "name": "Required Artifacts",
+      "passed": true,
+      "detail": "All 9 core files present"
+    },
+    {
+      "id": 2,
+      "name": "FastAPI Routes",
+      "passed": true,
+      "detail": "GET /health and POST /predict found"
+    },
+    {
+      "id": 3,
+      "name": "MLflow Tracking",
+      "passed": true,
+      "detail": "MLflow imported in src/train.py"
+    },
+    {
+      "id": 4,
+      "name": "Pydantic Schemas",
+      "passed": true,
+      "detail": "BaseModel schema defined"
+    },
+    {
+      "id": 5,
+      "name": "No Hardcoded Paths",
+      "passed": true,
+      "detail": "Zero leaked local/Colab paths"
+    },
+    {
+      "id": 6,
+      "name": "Hardened Dockerfile",
+      "passed": true,
+      "detail": "Multi-stage non-root runtime"
+    },
+    {
+      "id": 7,
+      "name": "OIDC CI/CD YAML",
+      "passed": true,
+      "detail": "Valid YAML with OIDC / GHCR gate"
+    },
+    {
+      "id": 8,
+      "name": "Smoke Tests",
+      "passed": true,
+      "detail": "pytest test_* functions present"
+    },
+    {
+      "id": 9,
+      "name": "Dependencies Pinned",
+      "passed": true,
+      "detail": "Core & ML packages declared"
+    },
+    {
+      "id": 10,
+      "name": "Lazy Model Load",
+      "passed": true,
+      "detail": "No top-level model deserialization"
+    },
+    {
+      "id": 11,
+      "name": "Modern ML/Pydantic APIs",
+      "passed": true,
+      "detail": "v2 validators & modern kwargs"
+    },
+    {
+      "id": 12,
+      "name": "FastAPI Lifespan",
+      "passed": true,
+      "detail": "No deprecated @app.on_event"
+    },
+    {
+      "id": 13,
+      "name": "Leakage Prevention",
+      "passed": true,
+      "detail": "No pre-split fit_transform()"
+    },
+    {
+      "id": 14,
+      "name": "Date Parsing Safety",
+      "passed": true,
+      "detail": "Robust datetime handling"
+    }
+  ],
   "sandbox_executed": false,
   "sandbox_passed": null,
   "sandbox_output": "Docker CLI not found; sandbox verification skipped."
