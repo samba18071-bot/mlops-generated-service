@@ -1,5 +1,5 @@
 groups:
-  - name: mlops-service_mlops_alerts
+  - name: mlops-02-housing-regression_mlops_alerts
     rules:
 
       - alert: HighPredictionErrorRate
@@ -8,7 +8,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "Prediction error rate above 5% on mlops-service"
+          summary: "Prediction error rate above 5% on mlops-02-housing-regression"
 
       - alert: FeatureDriftDetected
         expr: increase(ml_drift_alerts_total[15m]) > 10
@@ -16,4 +16,4 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "Repeated feature drift anomalies detected on mlops-service"
+          summary: "Repeated feature drift anomalies detected on mlops-02-housing-regression"
