@@ -1,79 +1,47 @@
 import os
-import joblib
 from pathlib import Path
-from typing import Tuple
-
-import pandas as pd
-import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
-from xgboost import XGBClassifier
-
-from src.data import load_data, preprocess
+import joblib
 from src.mlflow_utils import start_mlflow_run, log_training_summary
+from src import data as data_mod
 
+def train_and_save(model_path: Path = Path(__file__).resolve().parents[1] / "models" / "model.pkl"):
+    # Load and preprocess data
+    df_raw = data_mod.load_raw_data()
+    df = data_mod.preprocess(df_raw)
+    X, y = data_mod.get_features_and_target(df)
 
-def _split_data(
-    X: pd.DataFrame, y: pd.Series, test_size: float = 0.1, random_state: int = 2022
-) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    return train_test_split(
-        X, y, test_size=test_size, random_state=random_state, stratify=y
+    X_train, X_valid, y_train, y_valid = train_test_split(
+        X, y, test_size=0.1, random_state=2022, stratify=y
     )
 
-
-def _build_pipeline() -> Pipeline:
-    # The scaler is part of the pipeline so it is fitted only on the training set.
-    return Pipeline([
-        ("scaler", StandardScaler()),
-        ("model", XGBClassifier(eval_metric="logloss")),
-    ])
-
-
-def train() -> None:
-    # ---------------------------------------------------------------------
-    # Load & preprocess data
-    # ---------------------------------------------------------------------
-    raw_df = load_data()
-    X, y = preprocess(raw_df)
-
-    # ---------------------------------------------------------------------
-    # Train / validation split
-    # ---------------------------------------------------------------------
-    X_train, X_valid, y_train, y_valid = _split_data(X, y)
-
-    # ---------------------------------------------------------------------
-    # Model definition & training
-    # ---------------------------------------------------------------------
-    pipeline = _build_pipeline()
+    pipeline = Pipeline(
+        steps=[
+            ("scaler", StandardScaler()),
+            ("clf", LogisticRegression(max_iter=1000)),
+        ]
+    )
     pipeline.fit(X_train, y_train)
 
-    # ---------------------------------------------------------------------
-    # Evaluation
-    # ---------------------------------------------------------------------
-    train_auc = roc_auc_score(y_train, pipeline.predict_proba(X_train)[:, 1])
-    valid_auc = roc_auc_score(y_valid, pipeline.predict_proba(X_valid)[:, 1])
+    # Compute metrics
+    train_pred = pipeline.predict_proba(X_train)[:, 1]
+    valid_pred = pipeline.predict_proba(X_valid)[:, 1]
+    train_auc = roc_auc_score(y_train, train_pred)
+    valid_auc = roc_auc_score(y_valid, valid_pred)
 
-    # ---------------------------------------------------------------------
-    # MLflow tracking – the utilities are assumed to be provided elsewhere.
-    # ---------------------------------------------------------------------
-    with start_mlflow_run() as run:
+    # Log to MLflow
+    with start_mlflow_run():
         log_training_summary(
-            run=run,
-            params={"model": "XGBClassifier", "scaler": "StandardScaler"},
+            model=pipeline,
+            params={"model_type": "LogisticRegression"},
             metrics={"train_auc": train_auc, "valid_auc": valid_auc},
         )
 
-    # ---------------------------------------------------------------------
-    # Persist the trained pipeline for later inference
-    # ---------------------------------------------------------------------
-    model_dir = Path("models")
-    model_dir.mkdir(parents=True, exist_ok=True)
-    model_path = model_dir / "model.pkl"
+    # Persist model
+    model_path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipeline, model_path)
-    print(f"Model saved to {model_path}")
-
-
-if __name__ == "__main__":
-    train()
+    return model_path

@@ -1,60 +1,48 @@
-import os
-from pathlib import Path
-from typing import Any
-
+from pydantic import BaseModel, Field, field_validator
+from datetime import datetime
 import numpy as np
 import joblib
-from pydantic import BaseModel, Field, field_validator
+from pathlib import Path
+from typing import Optional
 
+MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "model.pkl"
 
-class PredictionInput(BaseModel):
-    open_close: float = Field(..., description="Difference between opening and closing price")
-    low_high: float = Field(..., description="Difference between low and high price")
-    is_quarter_end: int = Field(..., description="Flag indicating quarter end (0 or 1)")
+def load_model() -> Optional[object]:
+    if MODEL_PATH.is_file():
+        return joblib.load(MODEL_PATH)
+    return None
 
-    @field_validator("is_quarter_end")
+class StockInput(BaseModel):
+    open: float = Field(..., gt=0)
+    high: float = Field(..., gt=0)
+    low: float = Field(..., gt=0)
+    close: float = Field(..., gt=0)
+    volume: float = Field(..., ge=0)
+    date: str = Field(..., description="Date in ISO format (YYYY-MM-DD)")
+
+    @field_validator("date")
     @classmethod
-    def validate_quarter_flag(cls, v: int) -> int:
-        if v not in (0, 1):
-            raise ValueError("is_quarter_end must be 0 or 1")
+    def validate_date(cls, v: str) -> str:
+        datetime.fromisoformat(v)  # raises ValueError if invalid
         return v
 
+class PredictionResult(BaseModel):
+    prediction: int = Field(..., description="0 or 1")
+    probability: float = Field(..., ge=0.0, le=1.0)
 
-class PredictionOutput(BaseModel):
-    prediction: int = Field(..., description="Binary class prediction (0 or 1)")
-    probability: float = Field(..., ge=0.0, le=1.0, description="Probability of class 1")
+def _engineered_features(data: StockInput) -> np.ndarray:
+    dt = datetime.fromisoformat(data.date)
+    month = dt.month
+    open_close = data.open - data.close
+    low_high = data.low - data.high
+    is_quarter_end = 1 if month % 3 == 0 else 0
+    return np.array([[open_close, low_high, is_quarter_end]], dtype=float)
 
-
-_MODEL: Any = None  # Cached model instance
-
-
-def _model_path() -> Path:
-    return Path("models") / "model.pkl"
-
-
-def load_model() -> Any:
-    """Load the trained pipeline lazily.
-
-    The function caches the model after the first successful load to avoid
-    repeated disk I/O in a production setting.
-    """
-    global _MODEL
-    if _MODEL is not None:
-        return _MODEL
-
-    path = _model_path()
-    if not path.is_file():
-        raise FileNotFoundError(f"Model file not found at {path}")
-    _MODEL = joblib.load(path)
-    return _MODEL
-
-
-def predict(input_data: PredictionInput) -> PredictionOutput:
+def predict(input_data: StockInput) -> PredictionResult:
     model = load_model()
-    # The pipeline expects a 2‑D array with the same column order used during training.
-    X = np.array(
-        [[input_data.open_close, input_data.low_high, input_data.is_quarter_end]], dtype=float
-    )
-    prob = float(model.predict_proba(X)[0, 1])
+    if model is None:
+        raise RuntimeError("Model artifact not found.")
+    feats = _engineered_features(input_data)
+    prob = model.predict_proba(feats)[0, 1]
     pred = int(prob >= 0.5)
-    return PredictionOutput(prediction=pred, probability=prob)
+    return PredictionResult(prediction=pred, probability=prob)
