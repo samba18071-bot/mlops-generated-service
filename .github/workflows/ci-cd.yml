@@ -3,15 +3,13 @@ name: CI/CD Multi-Cloud Deployment
 on:
   push:
     branches: ["main"]
-  pull_request:
-    branches: ["main"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  IMAGE_NAME: mlops-service
+  IMAGE_NAME: mlops-02-housing-regression
 
   AZURE_CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP || 'mlops-service-app' }}
   AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'mlops-rg' }}
@@ -23,10 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: "pip"
@@ -39,17 +37,44 @@ jobs:
       - name: Run pytest
         run: pytest -v
 
+  docker-sandbox:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build hardened container image
+        run: docker build -t mlops-sandbox:verify .
+
+      - name: Run smoke tests inside isolated sandbox container
+        run: |
+          docker run --rm \
+            --network=none \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,size=128m \
+            --memory=512m \
+            --cpus=1 \
+            --pids-limit=128 \
+            --cap-drop=ALL \
+            --security-opt no-new-privileges \
+            --user 10001:10001 \
+            -e PYTHONDONTWRITEBYTECODE=1 \
+            -e HOME=/tmp \
+            --entrypoint pytest \
+            mlops-sandbox:verify \
+            -q -o cache_dir=/tmp/pytest_cache tests/test_smoke.py
+
 
   publish-ghcr:
-    needs: test
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: docker-sandbox
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -71,8 +96,7 @@ jobs:
 
 
   build-and-push:
-    needs: test
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: docker-sandbox
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -81,7 +105,7 @@ jobs:
       image_tag: ${{ steps.meta.outputs.tag }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify required ACR variable
         run: |
