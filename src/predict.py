@@ -1,48 +1,41 @@
-from pydantic import BaseModel, Field, field_validator
-from datetime import datetime
-import numpy as np
 import joblib
-from pathlib import Path
-from typing import Optional
+import pandas as pd
+from pydantic import BaseModel, Field, field_validator
 
-MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "model.pkl"
+MODEL_PATH = "models/model.pkl"
 
-def load_model() -> Optional[object]:
-    if MODEL_PATH.is_file():
+def load_model():
+    """Load the trained model lazily."""
+    try:
         return joblib.load(MODEL_PATH)
-    return None
+    except Exception as e:
+        raise RuntimeError(f"Model could not be loaded from {MODEL_PATH}") from e
 
-class StockInput(BaseModel):
-    open: float = Field(..., gt=0)
-    high: float = Field(..., gt=0)
-    low: float = Field(..., gt=0)
-    close: float = Field(..., gt=0)
-    volume: float = Field(..., ge=0)
-    date: str = Field(..., description="Date in ISO format (YYYY-MM-DD)")
+class HousingFeatures(BaseModel):
+    MedInc: float = Field(..., description="Median income in block")
+    HouseAge: float = Field(..., description="Median house age")
+    AveRooms: float = Field(..., description="Average number of rooms")
+    AveBedrms: float = Field(..., description="Average number of bedrooms")
+    Population: float = Field(..., description="Block population")
+    AveOccup: float = Field(..., description="Average house occupancy")
+    Latitude: float = Field(..., description="Latitude")
+    Longitude: float = Field(..., description="Longitude")
 
-    @field_validator("date")
+    @field_validator("*")
     @classmethod
-    def validate_date(cls, v: str) -> str:
-        datetime.fromisoformat(v)  # raises ValueError if invalid
+    def non_negative(cls, v: float) -> float:
+        if v < 0:
+            raise ValueError("Feature values must be non‑negative")
         return v
 
-class PredictionResult(BaseModel):
-    prediction: int = Field(..., description="0 or 1")
-    probability: float = Field(..., ge=0.0, le=1.0)
+class PredictionResponse(BaseModel):
+    prediction: float = Field(..., description="Predicted median house value")
 
-def _engineered_features(data: StockInput) -> np.ndarray:
-    dt = datetime.fromisoformat(data.date)
-    month = dt.month
-    open_close = data.open - data.close
-    low_high = data.low - data.high
-    is_quarter_end = 1 if month % 3 == 0 else 0
-    return np.array([[open_close, low_high, is_quarter_end]], dtype=float)
-
-def predict(input_data: StockInput) -> PredictionResult:
+def predict(features: HousingFeatures) -> PredictionResponse:
     model = load_model()
-    if model is None:
-        raise RuntimeError("Model artifact not found.")
-    feats = _engineered_features(input_data)
-    prob = model.predict_proba(feats)[0, 1]
-    pred = int(prob >= 0.5)
-    return PredictionResult(prediction=pred, probability=prob)
+    input_df = pd.DataFrame([features.model_dump()], columns=[
+        "MedInc", "HouseAge", "AveRooms", "AveBedrms",
+        "Population", "AveOccup", "Latitude", "Longitude"
+    ])
+    pred = model.predict(input_df)[0]
+    return PredictionResponse(prediction=float(pred))
