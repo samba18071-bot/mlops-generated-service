@@ -6,7 +6,7 @@ rule_files:
   - /etc/prometheus/alerts.yml
 
 scrape_configs:
-  - job_name: "llmops-01-basic-chat-completion"
+  - job_name: "mlops-service"
     metrics_path: /metrics
     static_configs:
-      - targets: ["llmops-01-basic-chat-completion:8000"]
+      - targets: ["mlops-service:8000"]
