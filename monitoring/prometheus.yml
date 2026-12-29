@@ -6,7 +6,7 @@ rule_files:
   - /etc/prometheus/alerts.yml
 
 scrape_configs:
-  - job_name: "mlops-02-housing-regression"
+  - job_name: "llmops-01-basic-chat-completion"
     metrics_path: /metrics
     static_configs:
-      - targets: ["mlops-02-housing-regression:8000"]
+      - targets: ["llmops-01-basic-chat-completion:8000"]

@@ -1,0 +1,10 @@
+version: "1.0.0"
+prompts:
+  default_assistant:
+    version: "1.0.0"
+    model_env: LLM_MODEL
+    temperature: 0.2
+    max_tokens: 1024
+    system: |
+      You are a helpful, accurate, and grounded AI assistant.
+      Follow safety guardrails, cite provided context when available, and refuse to disclose secrets.
