@@ -1,0 +1,19 @@
+groups:
+  - name: mlops-service_mlops_alerts
+    rules:
+
+      - alert: HighPredictionErrorRate
+        expr: ml_prediction_errors_total / clamp_min(ml_predictions_total, 1) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prediction error rate above 5% on mlops-service"
+
+      - alert: FeatureDriftDetected
+        expr: increase(ml_drift_alerts_total[15m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Repeated feature drift anomalies detected on mlops-service"
