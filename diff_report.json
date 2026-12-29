@@ -1,10 +1,8 @@
 {
-  "job_id": "8f7c5375740a",
+  "job_id": "e35e4e8e79f1",
   "pipeline_mode": "mlops",
   "removed_magics": [],
-  "rewritten_paths": {
-    "/content/Tesla.csv": "data/Tesla.csv"
-  },
+  "rewritten_paths": {},
   "inferred_dependencies": [
     "fastapi==0.115.5",
     "httpx==0.28.0",
@@ -15,15 +13,10 @@
     "pydantic==2.10.2",
     "pytest==8.3.4",
     "scikit-learn==1.5.2",
-    "uvicorn[standard]==0.32.1",
-    "xgboost==2.1.2"
+    "uvicorn[standard]==0.32.1"
   ],
-  "warnings": [
-    "EDA-only plotting/notebook libraries excluded from serving requirements: matplotlib, seaborn",
-    "Detected hardcoded local/Colab paths: /content/Tesla.csv",
-    "External data dependencies referenced (ensure availability in container): /content/Tesla.csv"
-  ],
-  "repair_attempts": 1,
+  "warnings": [],
+  "repair_attempts": 0,
   "debug_attempts": 0,
   "debug_history": [],
   "validation_passed": true,
@@ -116,7 +109,10 @@
       "detail": "Robust datetime handling"
     }
   ],
-  "sandbox_executed": false,
-  "sandbox_passed": null,
-  "sandbox_output": "Docker CLI not found; sandbox verification skipped."
+  "sandbox_executed": true,
+  "sandbox_passed": true,
+  "sandbox_output": "..                                                                       [100%]\n=============================== warnings summary ===============================\n../usr/local/lib/python3.11/site-packages/starlette/testclient.py:40\n  /usr/local/lib/python3.11/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2 passed, 1 warning in 0.57s",
+  "verifier_verdict": null,
+  "verifier_first_divergence": null,
+  "verifier_report_url": null
 }
