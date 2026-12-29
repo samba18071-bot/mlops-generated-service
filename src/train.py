@@ -1,67 +1,52 @@
+import os
 from pathlib import Path
-from typing import Tuple
+import joblib
+import numpy as np
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.metrics import mean_squared_error, mean_absolute_error
+from sklearn.model_selection import train_test_split
 
-import torch
-import torch.nn as nn
-import torch.optim as optim
+from .data import load_housing_data
+from .mlflow_utils import start_mlflow_run, log_training_summary
 
-from src.data import load_data
-from src.mlflow_utils import start_mlflow_run, log_training_summary
+MODEL_DIR = Path("models")
+MODEL_PATH = MODEL_DIR / "model.pkl"
 
-MODEL_DIR = Path(__file__).resolve().parents[1] / "models"
-MODEL_PATH = MODEL_DIR / "model.pt"
+def train() -> None:
+    """Train the regression model and log the run to MLflow."""
+    X, y = load_housing_data()
 
-def build_model(input_dim: int = 2, hidden_dim: int = 5) -> nn.Module:
-    return nn.Sequential(
-        nn.Linear(input_dim, hidden_dim),
-        nn.ReLU(),
-        nn.Linear(hidden_dim, 1),
-        nn.Sigmoid(),
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=7
     )
 
-def train(
-    epochs: int = 200,
-    learning_rate: float = 0.01,
-    hidden_dim: int = 5,
-    experiment_name: str = "NeuralNetworkTraining",
-) -> Tuple[nn.Module, float]:
-    X_train, X_val, y_train, y_val = load_data()
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = build_model(hidden_dim=hidden_dim).to(device)
-    loss_fn = nn.MSELoss()
-    optimizer = optim.SGD(model.parameters(), lr=learning_rate)
+    pipeline = Pipeline(
+        steps=[
+            ("scaler", StandardScaler()),
+            ("model", GradientBoostingRegressor(
+                n_estimators=150,
+                learning_rate=0.05,
+                random_state=7,
+            )),
+        ]
+    )
 
-    X_train, y_train = X_train.to(device), y_train.to(device)
-    X_val, y_val = X_val.to(device), y_val.to(device)
+    pipeline.fit(X_train, y_train)
 
-    with start_mlflow_run(experiment_name=experiment_name) as run:
-        for epoch in range(1, epochs + 1):
-            model.train()
-            optimizer.zero_grad()
-            preds = model(X_train)
-            loss = loss_fn(preds, y_train)
-            loss.backward()
-            optimizer.step()
-
-            model.eval()
-            with torch.no_grad():
-                val_preds = model(X_val)
-                val_loss = loss_fn(val_preds, y_val)
-
-            if epoch % 50 == 0 or epoch == 1:
-                print(
-                    f"Epoch {epoch}/{epochs} - Train loss: {loss.item():.4f} - Val loss: {val_loss.item():.4f}"
-                )
-
-        params = {
-            "epochs": epochs,
-            "learning_rate": learning_rate,
-            "hidden_dim": hidden_dim,
-            "device": str(device),
-        }
-        metrics = {"final_val_loss": val_loss.item()}
-        log_training_summary(params=params, metrics=metrics)
+    preds = pipeline.predict(X_test)
+    rmse = float(np.sqrt(mean_squared_error(y_test, preds)))
+    mae = float(mean_absolute_error(y_test, preds))
 
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    torch.save(model.state_dict(), MODEL_PATH)
-    return model, val_loss.item()
+    joblib.dump(pipeline, MODEL_PATH)
+
+    params = {"n_estimators": 150, "learning_rate": 0.05, "random_state": 7}
+    metrics = {"rmse": rmse, "mae": mae}
+
+    with start_mlflow_run(experiment_name="CaliforniaHousing") as run:
+        log_training_summary(params=params, metrics=metrics, model=pipeline)
+
+if __name__ == "__main__":
+    train()
