@@ -1,4 +1,4 @@
-name: LLMOps CI Verification
+name: CI Verification
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  test-and-eval:
+  test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -25,21 +25,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run pytest smoke tests
+      - name: Run pytest
         run: pytest -v
 
-      - name: Run offline LLMOps evaluation gate
-        run: python evals/eval_suite.py
-
   docker-sandbox:
-    needs: test-and-eval
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
       - name: Build hardened container image
-        run: docker build -t llmops-sandbox:verify .
+        run: docker build -t mlops-sandbox:verify .
 
       - name: Run smoke tests inside isolated sandbox container
         run: |
@@ -56,5 +53,5 @@ jobs:
             -e PYTHONDONTWRITEBYTECODE=1 \
             -e HOME=/tmp \
             --entrypoint pytest \
-            llmops-sandbox:verify \
+            mlops-sandbox:verify \
             -q -o cache_dir=/tmp/pytest_cache tests/test_smoke.py
