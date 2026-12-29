@@ -1,41 +1,40 @@
-import joblib
-import pandas as pd
-from pydantic import BaseModel, Field, field_validator
+from pathlib import Path
+from typing import List
 
-MODEL_PATH = "models/model.pkl"
+from pydantic import BaseModel, Field, conlist
 
-def load_model():
-    """Load the trained model lazily."""
-    try:
-        return joblib.load(MODEL_PATH)
-    except Exception as e:
-        raise RuntimeError(f"Model could not be loaded from {MODEL_PATH}") from e
+MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "model.pt"
 
-class HousingFeatures(BaseModel):
-    MedInc: float = Field(..., description="Median income in block")
-    HouseAge: float = Field(..., description="Median house age")
-    AveRooms: float = Field(..., description="Average number of rooms")
-    AveBedrms: float = Field(..., description="Average number of bedrooms")
-    Population: float = Field(..., description="Block population")
-    AveOccup: float = Field(..., description="Average house occupancy")
-    Latitude: float = Field(..., description="Latitude")
-    Longitude: float = Field(..., description="Longitude")
+class PredictRequest(BaseModel):
+    features: conlist(item_type=float, min_length=2, max_length=2) = Field(
+        ..., description="List of two numeric features: [machine_maintenance_hours, training_hours]"
+    )
 
-    @field_validator("*")
-    @classmethod
-    def non_negative(cls, v: float) -> float:
-        if v < 0:
-            raise ValueError("Feature values must be non‑negative")
-        return v
+class PredictResponse(BaseModel):
+    prediction: float = Field(..., description="Predicted efficiency score")
 
-class PredictionResponse(BaseModel):
-    prediction: float = Field(..., description="Predicted median house value")
+def _load_model() -> "torch.nn.Module":
+    import torch
+    import torch.nn as nn
 
-def predict(features: HousingFeatures) -> PredictionResponse:
-    model = load_model()
-    input_df = pd.DataFrame([features.model_dump()], columns=[
-        "MedInc", "HouseAge", "AveRooms", "AveBedrms",
-        "Population", "AveOccup", "Latitude", "Longitude"
-    ])
-    pred = model.predict(input_df)[0]
-    return PredictionResponse(prediction=float(pred))
+    model = nn.Sequential(
+        nn.Linear(2, 5),
+        nn.ReLU(),
+        nn.Linear(5, 1),
+        nn.Sigmoid(),
+    )
+    state_dict = torch.load(MODEL_PATH, map_location=torch.device("cpu"))
+    model.load_state_dict(state_dict)
+    model.eval()
+    return model
+
+def predict(request: PredictRequest) -> PredictResponse:
+    import torch
+
+    if not MODEL_PATH.is_file():
+        raise FileNotFoundError(f"Model file not found at {MODEL_PATH}")
+    model = _load_model()
+    input_tensor = torch.tensor([request.features], dtype=torch.float32)
+    with torch.no_grad():
+        output = model(input_tensor)
+    return PredictResponse(prediction=output.item())

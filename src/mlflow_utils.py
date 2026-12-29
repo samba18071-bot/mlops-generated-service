@@ -82,6 +82,9 @@ def log_training_summary(
             kwargs_log["artifact_path"] = artifact_path
         if registered_model_name and "registered_model_name" in sig.parameters:
             kwargs_log["registered_model_name"] = registered_model_name
+        # Pass trusted types to avoid skops untrusted-types error on sklearn 1.9+
+        if flavor_module_name == "mlflow.sklearn" and "skops_trusted_types" in sig.parameters:
+            kwargs_log["skops_trusted_types"] = ["sklearn.tree._tree.Tree"]
         flavor.log_model(model, **kwargs_log)
     else:
         with tempfile.TemporaryDirectory() as tmpdir:

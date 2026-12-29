@@ -1,17 +1,30 @@
 {
-  "job_id": "39437166c5c5",
-  "pipeline_mode": "llmops",
+  "job_id": "98463ed65e37",
+  "pipeline_mode": "mlops",
   "removed_magics": [],
-  "rewritten_paths": {},
+  "rewritten_paths": {
+    "/content/agriculture_dataset_codebasics_DL.csv": "data/agriculture_dataset_codebasics_DL.csv"
+  },
   "inferred_dependencies": [
     "fastapi==0.115.5",
     "httpx==0.28.0",
+    "joblib==1.4.2",
+    "mlflow==2.17.2",
+    "numpy==2.1.3",
+    "pandas==2.2.3",
     "pydantic==2.10.2",
     "pytest==8.3.4",
-    "pyyaml==6.0.2",
+    "scikit-learn==1.5.2",
+    "sqlalchemy==2.0.36",
+    "torch==2.5.1",
     "uvicorn[standard]==0.32.1"
   ],
-  "warnings": [],
+  "warnings": [
+    "EDA-only plotting/notebook libraries excluded from serving requirements: matplotlib",
+    "Detected hardcoded local/Colab paths: /content/agriculture_dataset_codebasics_DL.csv",
+    "External data dependencies referenced (ensure availability in container): /content/agriculture_dataset_codebasics_DL.csv",
+    "GPU/CUDA assumptions detected (target container is CPU slim): torch.cuda API usage"
+  ],
   "repair_attempts": 0,
   "debug_attempts": 0,
   "debug_history": [],
@@ -22,92 +35,92 @@
   "judge_checks": [
     {
       "id": 1,
-      "name": "LLMOps Artifacts",
+      "name": "Required Artifacts",
       "passed": true,
-      "detail": "All 11 LLMOps artifacts present"
+      "detail": "All 9 core files present"
     },
     {
       "id": 2,
-      "name": "Serving & Monitor API",
+      "name": "FastAPI Routes",
       "passed": true,
-      "detail": "GET /health, /metrics, /monitor & POST /chat"
+      "detail": "GET /health and POST /predict found"
     },
     {
       "id": 3,
-      "name": "Prompt Registry",
+      "name": "MLflow Tracking",
       "passed": true,
-      "detail": "Versioned prompts/registry.yaml wired"
+      "detail": "MLflow imported in src/train.py"
     },
     {
       "id": 4,
-      "name": "LLM Observability",
+      "name": "Pydantic Schemas",
       "passed": true,
-      "detail": "Token/latency/cost telemetry wired"
+      "detail": "BaseModel schema defined"
     },
     {
       "id": 5,
-      "name": "Safety Guardrails",
-      "passed": true,
-      "detail": "Input/output guardrails imported"
-    },
-    {
-      "id": 6,
-      "name": "Pydantic Schemas",
-      "passed": true,
-      "detail": "Explicit BaseModel API schemas"
-    },
-    {
-      "id": 7,
-      "name": "No Static Secrets",
-      "passed": true,
-      "detail": "Zero hardcoded provider keys"
-    },
-    {
-      "id": 8,
       "name": "No Hardcoded Paths",
       "passed": true,
       "detail": "Zero leaked local/Colab paths"
     },
     {
-      "id": 9,
+      "id": 6,
       "name": "Hardened Dockerfile",
       "passed": true,
       "detail": "Multi-stage non-root runtime"
     },
     {
-      "id": 10,
-      "name": "CI/CD + Eval Gate",
+      "id": 7,
+      "name": "OIDC CI/CD YAML",
       "passed": true,
-      "detail": "Valid OIDC YAML running eval_suite.py"
+      "detail": "Valid YAML with OIDC / GHCR gate"
     },
     {
-      "id": 11,
+      "id": 8,
       "name": "Smoke Tests",
       "passed": true,
       "detail": "pytest test_* functions present"
     },
     {
-      "id": 12,
-      "name": "Eval Harness",
-      "passed": true,
-      "detail": "Offline evals/eval_suite.py verified"
-    },
-    {
-      "id": 13,
+      "id": 9,
       "name": "Dependencies Pinned",
       "passed": true,
-      "detail": "Core LLMOps packages declared"
+      "detail": "Core & ML packages declared"
     },
     {
-      "id": 14,
+      "id": 10,
+      "name": "Lazy Model Load",
+      "passed": true,
+      "detail": "No top-level model deserialization"
+    },
+    {
+      "id": 11,
+      "name": "Modern ML/Pydantic APIs",
+      "passed": true,
+      "detail": "v2 validators & modern kwargs"
+    },
+    {
+      "id": 12,
       "name": "FastAPI Lifespan",
       "passed": true,
       "detail": "No deprecated @app.on_event"
+    },
+    {
+      "id": 13,
+      "name": "Leakage Prevention",
+      "passed": true,
+      "detail": "No pre-split fit_transform()"
+    },
+    {
+      "id": 14,
+      "name": "Date Parsing Safety",
+      "passed": true,
+      "detail": "Robust datetime handling"
     }
   ],
-  "sandbox_executed": true,
-  "sandbox_passed": true,
-  "sandbox_output": ".......                                                                  [100%]\n=============================== warnings summary ===============================\n../usr/local/lib/python3.11/site-packages/starlette/testclient.py:40\n  /usr/local/lib/python3.11/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n7 passed, 1 warning in 0.20s",
+  "sandbox_executed": false,
+  "sandbox_passed": null,
+  "sandbox_output": "Docker CLI not found; sandbox verification skipped.",
   "verifier_verdict": null,
   "verifier_first_divergence": null,
   "verifier_report_url": null
