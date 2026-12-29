@@ -4,17 +4,15 @@ from app.main import app
 
 client = TestClient(app)
 
-
-def test_health_endpoint() -> None:
+def test_health():
     response = client.get("/health")
     assert response.status_code == 200
-    json_body = response.json()
-    assert json_body.get("status") == "ok"
+    assert response.json() == {"status": "ok"}
 
-
-def test_predict_validation_error() -> None:
-    # Send an incomplete payload – FastAPI/Pydantic should return 422.
-    response = client.post("/predict", json={"open_close": 1.23})
+def test_predict_validation_error():
+    # Payload missing required fields should trigger 422
+    payload = {"open": 100.0, "high": 105.0}
+    response = client.post("/predict", json=payload)
     assert response.status_code == 422
-    # The response body contains a ``detail`` field with validation errors.
-    assert "detail" in response.json()
+    # Ensure the response mentions validation error
+    assert "field required" in response.text.lower()
