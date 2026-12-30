@@ -1,31 +1,42 @@
 import os
+import glob
+from pathlib import Path
+from typing import List
+
+import cv2
 import numpy as np
-import pandas as pd
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import MinMaxScaler
-import torch
 
-def generate_synthetic_data(random_state: int = 42):
-    rng = np.random.default_rng(random_state)
-    machine_maintenance_hours = rng.uniform(5, 50, 500)
-    training_hours = rng.uniform(2, 20, 500)
-    efficiency_score = (0.4 * machine_maintenance_hours + 0.6 * training_hours) / 50
-    X = np.column_stack((machine_maintenance_hours, training_hours))
-    y = efficiency_score.reshape(-1, 1)
-    return X, y
+# Optional environment variable to override data root
+DATA_ROOT = os.getenv("DATA_PATH", "data")
 
-def load_data(test_size: float = 0.2, random_state: int = 42):
-    X, y = generate_synthetic_data(random_state)
-    X_train_np, X_val_np, y_train_np, y_val_np = train_test_split(
-        X, y, test_size=test_size, random_state=random_state
-    )
-    scaler = MinMaxScaler()
-    X_train_np = scaler.fit_transform(X_train_np)
-    X_val_np = scaler.transform(X_val_np)
+def find_data_files(pattern: str) -> List[Path]:
+    """Return a list of Path objects matching *pattern* under ``DATA_ROOT``.
 
-    X_train = torch.tensor(X_train_np, dtype=torch.float32)
-    X_val = torch.tensor(X_val_np, dtype=torch.float32)
-    y_train = torch.tensor(y_train_np, dtype=torch.float32)
-    y_val = torch.tensor(y_val_np, dtype=torch.float32)
+    The function mirrors the helper used in the original notebook but is
+    completely self‑contained and does not rely on any hard‑coded absolute
+    paths.
+    """
+    search_path = Path(DATA_ROOT)
+    return sorted(search_path.glob(pattern))
 
-    return X_train, X_val, y_train, y_val
+def get_exdark_images() -> List[Path]:
+    """Convenience wrapper for the ExDark image set used in the notebook.
+
+    Returns a list of image file paths (``*.jpg``) located under
+    ``<DATA_ROOT>/exdark/images``.  If the directory does not exist an empty
+    list is returned – the calling code can decide how to handle that case.
+    """
+    return find_data_files("exdark/images/*.jpg")
+
+def load_image(path: Path) -> np.ndarray:
+    """Load an image with OpenCV in BGR format.
+
+    The function raises ``FileNotFoundError`` if the file does not exist so
+    that callers get a clear error instead of silently receiving ``None``.
+    """
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    img = cv2.imread(str(path))
+    if img is None:
+        raise ValueError(f"OpenCV failed to read image: {path}")
+    return img
